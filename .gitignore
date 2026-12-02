@@ -1,0 +1,3 @@
+bin/
+*.log
+connection-info.txt
