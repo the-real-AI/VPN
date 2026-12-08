@@ -144,6 +144,16 @@ $vlessUrl
 "@
 
 $summary | Set-Content -Path $infoFile -Encoding UTF8
+
+# Update connect-mac.command with the latest VLESS link (preserve LF line endings)
+$macCmdPath = Join-Path $root 'connect-mac.command'
+if (Test-Path $macCmdPath) {
+    $macText = [System.IO.File]::ReadAllText($macCmdPath)
+    $macText = [regex]::Replace($macText, '(?m)^DEFAULT_VLESS=".*"$', "DEFAULT_VLESS=`"$vlessUrl`"")
+    $macText = $macText -replace "`r`n", "`n"
+    [System.IO.File]::WriteAllText($macCmdPath, $macText, [System.Text.UTF8Encoding]::new($false))
+}
+
 Write-Host ""
 Write-Host $summary
 Write-Host "Press Ctrl+C to stop VPN gateway..."
