@@ -1,0 +1,149 @@
+#!/bin/bash
+set -e
+
+# Auto-updated by start-vpn.ps1 on Windows (or paste vless:// into clipboard before launching)
+DEFAULT_VLESS=""
+
+DATA_DIR="$HOME/.local/share/locus-vpn"
+XRAY_BIN="$DATA_DIR/xray"
+CFG_FILE="$DATA_DIR/client.json"
+LOG_FILE="$DATA_DIR/xray-client.log"
+SOCKS_PORT=10808
+HTTP_PORT=10809
+
+mkdir -p "$DATA_DIR"
+
+# 1. Determine VLESS link (clipboard takes priority if it starts with vless://)
+CLIP=""
+if command -v pbpaste >/dev/null 2>&1; then
+  CLIP="$(pbpaste | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+fi
+
+if [[ "$CLIP" == vless://* ]]; then
+  VLESS_URL="$CLIP"
+  echo "[OK] Используется ссылка vless:// из буфера обмена."
+elif [[ "$DEFAULT_VLESS" == vless://* ]]; then
+  VLESS_URL="$DEFAULT_VLESS"
+  echo "[OK] Используется встроенная ссылка vless:// из файла."
+else
+  echo "Встроенная ссылка не задана и в буфере обмена нет vless://."
+  read -r -p "Вставьте ссылку vless:// и нажмите Enter: " VLESS_URL
+  VLESS_URL="$(echo "$VLESS_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+fi
+
+if [[ "$VLESS_URL" != vless://* ]]; then
+  echo "[ОШИБКА] Неверная ссылка: должна начинаться с vless://"
+  read -r -p "Нажмите Enter для выхода..."
+  exit 1
+fi
+
+# 2. Download Xray for macOS if missing (no sudo required)
+if [ ! -x "$XRAY_BIN" ]; then
+  ARCH="$(uname -m)"
+  if [ "$ARCH" = "arm64" ]; then
+    ASSET="Xray-macos-arm64-v8a.zip"
+  else
+    ASSET="Xray-macos-64.zip"
+  fi
+  echo "Скачивание Xray-core ($ASSET)..."
+  TMP_ZIP="$DATA_DIR/xray.zip"
+  curl -fsSL "https://github.com/XTLS/Xray-core/releases/latest/download/$ASSET" -o "$TMP_ZIP"
+  unzip -qo "$TMP_ZIP" xray -d "$DATA_DIR"
+  rm -f "$TMP_ZIP"
+  chmod +x "$XRAY_BIN"
+  xattr -d com.apple.quarantine "$XRAY_BIN" >/dev/null 2>&1 || true
+  echo "[OK] Xray установлен в $XRAY_BIN"
+fi
+
+# 3. Parse vless:// URL and generate client.json
+python3 - "$VLESS_URL" "$CFG_FILE" "$SOCKS_PORT" "$HTTP_PORT" << 'PYEOF'
+import json, sys, urllib.parse
+
+url, cfg_path, socks_port, http_port = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+p = urllib.parse.urlparse(url)
+qs = urllib.parse.parse_qs(p.query)
+
+uuid = p.username or ""
+host = p.hostname or ""
+port = p.port or 443
+ws_path = qs.get("path", ["/vpn"])[0]
+sni = qs.get("sni", [host])[0]
+ws_host = qs.get("host", [host])[0]
+
+if not uuid or not host:
+    raise SystemExit("Invalid VLESS URL")
+
+cfg = {
+    "log": {"loglevel": "warning"},
+    "inbounds": [
+        {"listen": "127.0.0.1", "port": socks_port, "protocol": "socks", "settings": {"udp": True}},
+        {"listen": "127.0.0.1", "port": http_port, "protocol": "http"}
+    ],
+    "outbounds": [
+        {
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{"address": host, "port": port, "users": [{"id": uuid, "encryption": "none"}]}]
+            },
+            "streamSettings": {
+                "network": "ws",
+                "security": "tls",
+                "tlsSettings": {"serverName": sni},
+                "wsSettings": {"path": ws_path, "host": ws_host}
+            }
+        }
+    ]
+}
+
+with open(cfg_path, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=2)
+print(f"[OK] Подключение к {host}:{port} (path={ws_path})")
+PYEOF
+
+# 4. Stop old xray client if running on our port
+pkill -f "$CFG_FILE" >/dev/null 2>&1 || true
+sleep 0.3
+
+# 5. Start Xray in background
+"$XRAY_BIN" run -c "$CFG_FILE" >"$LOG_FILE" 2>&1 &
+XRAY_PID=$!
+
+cleanup() {
+  if kill -0 "$XRAY_PID" >/dev/null 2>&1; then
+    kill "$XRAY_PID" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT INT TERM
+
+# Wait for SOCKS5 port
+READY=0
+for _ in $(seq 1 20); do
+  if lsof -i :$SOCKS_PORT -sTCP:LISTEN >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  sleep 0.5
+done
+
+if [ "$READY" -ne 1 ]; then
+  echo "[ОШИБКА] Xray не смог запуститься. Лог:"
+  cat "$LOG_FILE"
+  read -r -p "Нажмите Enter для выхода..."
+  exit 1
+fi
+
+echo "[OK] Прокси активен: socks5://127.0.0.1:$SOCKS_PORT (HTTP: 127.0.0.1:$HTTP_PORT)"
+echo "Запуск Google Chrome через VPN..."
+
+if [ -d "/Applications/Google Chrome.app" ]; then
+  open -na "Google Chrome" --args \
+    --proxy-server="socks5://127.0.0.1:$SOCKS_PORT" \
+    --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" \
+    --user-data-dir="$DATA_DIR/chrome-profile"
+else
+  echo "[!] Google Chrome не найден в /Applications. Используйте любой браузер/программу с SOCKS5 127.0.0.1:$SOCKS_PORT."
+fi
+
+echo ""
+echo "VPN подключён! НЕ закрывайте это окно, пока пользуетесь VPN (Ctrl+C чтобы отключить)."
+wait "$XRAY_PID"
