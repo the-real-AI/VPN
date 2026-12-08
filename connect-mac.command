@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-# Auto-updated by start-vpn.ps1 on Windows (or paste vless:// into clipboard before launching)
+REMOTE_URL="https://api.github.com/repos/the-real-AI/VPN/contents/latest.txt"
 DEFAULT_VLESS=""
 
 DATA_DIR="$HOME/.local/share/locus-vpn"
@@ -13,20 +13,39 @@ HTTP_PORT=10809
 
 mkdir -p "$DATA_DIR"
 
-# 1. Determine VLESS link (clipboard takes priority if it starts with vless://)
+# 1. Auto-fetch latest vless:// from GitHub (uncached)
+echo "Получение актуальной ссылки с сервера..."
+REMOTE_VLESS="$(curl -fsSL -H "Accept: application/vnd.github.raw" -H "User-Agent: Locus-VPN-Mac" "$REMOTE_URL" 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" || true
+
 CLIP=""
 if command -v pbpaste >/dev/null 2>&1; then
   CLIP="$(pbpaste | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 fi
 
-if [[ "$CLIP" == vless://* ]]; then
+if [[ "$REMOTE_VLESS" == vless://* ]]; then
+  VLESS_URL="$REMOTE_VLESS"
+  # Update DEFAULT_VLESS inside this .command file as fallback
+  if [ -w "$0" ]; then
+    python3 - "$0" "$VLESS_URL" << 'PYSELF' || true
+import re, sys
+p, u = sys.argv[1], sys.argv[2]
+with open(p, "r", encoding="utf-8") as f:
+    txt = f.read()
+new_txt = re.sub(r'^DEFAULT_VLESS=".*"$', f'DEFAULT_VLESS="{u}"', txt, flags=re.M)
+if new_txt != txt:
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(new_txt)
+PYSELF
+  fi
+  echo "[OK] Получена свежая ссылка с сервера."
+elif [[ "$CLIP" == vless://* ]]; then
   VLESS_URL="$CLIP"
   echo "[OK] Используется ссылка vless:// из буфера обмена."
 elif [[ "$DEFAULT_VLESS" == vless://* ]]; then
   VLESS_URL="$DEFAULT_VLESS"
-  echo "[OK] Используется встроенная ссылка vless:// из файла."
+  echo "[OK] Используется сохранённая ссылка из файла."
 else
-  echo "Встроенная ссылка не задана и в буфере обмена нет vless://."
+  echo "Не удалось получить ссылку автоматически."
   read -r -p "Вставьте ссылку vless:// и нажмите Enter: " VLESS_URL
   VLESS_URL="$(echo "$VLESS_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 fi
@@ -100,7 +119,7 @@ with open(cfg_path, "w", encoding="utf-8") as f:
 print(f"[OK] Подключение к {host}:{port} (path={ws_path})")
 PYEOF
 
-# 4. Stop old xray client if running on our port
+# 4. Stop old xray client if running
 pkill -f "$CFG_FILE" >/dev/null 2>&1 || true
 sleep 0.3
 
@@ -141,7 +160,7 @@ if [ -d "/Applications/Google Chrome.app" ]; then
     --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" \
     --user-data-dir="$DATA_DIR/chrome-profile"
 else
-  echo "[!] Google Chrome не найден в /Applications. Используйте любой браузер/программу с SOCKS5 127.0.0.1:$SOCKS_PORT."
+  echo "[!] Google Chrome не найден в /Applications. Используйте SOCKS5 127.0.0.1:$SOCKS_PORT."
 fi
 
 echo ""
