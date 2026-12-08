@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 
+RAW_URL="https://raw.githubusercontent.com/the-real-AI/VPN/main/latest.txt?t=$(date +%s)"
 REMOTE_URL="https://api.github.com/repos/the-real-AI/VPN/contents/latest.txt"
 DEFAULT_VLESS=""
 
@@ -15,7 +16,10 @@ mkdir -p "$DATA_DIR"
 
 # 1. Auto-fetch latest vless:// from GitHub (uncached)
 echo "Получение актуальной ссылки с сервера..."
-REMOTE_VLESS="$(curl -fsSL -H "Accept: application/vnd.github.raw" -H "User-Agent: Locus-VPN-Mac" "$REMOTE_URL" 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" || true
+REMOTE_VLESS="$(curl -fsSL -H "Cache-Control: no-cache" "$RAW_URL" 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" || true
+if [[ "$REMOTE_VLESS" != vless://* ]]; then
+  REMOTE_VLESS="$(curl -fsSL -H "Accept: application/vnd.github.raw" -H "User-Agent: Locus-VPN-Mac" "$REMOTE_URL" 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" || true
+fi
 
 CLIP=""
 if command -v pbpaste >/dev/null 2>&1; then
