@@ -145,6 +145,35 @@ $vlessUrl
 
 $summary | Set-Content -Path $infoFile -Encoding UTF8
 
+# Auto-publish latest VLESS link to GitHub if .gh-token exists (so Mac fetches it automatically)
+$ghTokenFile = Join-Path $root '.gh-token'
+if (Test-Path $ghTokenFile) {
+    try {
+        $ghToken = (Get-Content $ghTokenFile -Raw).Trim()
+        if ($ghToken) {
+            $ghHeaders = @{
+                Authorization = "Bearer $ghToken"
+                Accept        = 'application/vnd.github+json'
+                'User-Agent'  = 'Locus-VPN-Sync'
+            }
+            $ghUrl = 'https://api.github.com/repos/the-real-AI/VPN/contents/latest.txt'
+            $bodyObj = @{
+                message = "Update latest.txt"
+                content = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($vlessUrl + "`n"))
+                branch  = 'main'
+            }
+            try {
+                $existing = Invoke-RestMethod -Uri $ghUrl -Headers $ghHeaders -Method Get -ErrorAction Stop
+                if ($existing.sha) { $bodyObj.sha = $existing.sha }
+            } catch {}
+            Invoke-RestMethod -Uri $ghUrl -Headers $ghHeaders -Method Put -ContentType 'application/json; charset=utf-8' -Body ($bodyObj | ConvertTo-Json) | Out-Null
+            Write-Host "[OK] Published latest VLESS link to GitHub (latest.txt)"
+        }
+    } catch {
+        Write-Host "[WARN] Could not publish latest.txt to GitHub: $($_.Exception.Message)"
+    }
+}
+
 # Update connect-mac.command with the latest VLESS link (preserve LF line endings)
 $macCmdPath = Join-Path $root 'connect-mac.command'
 if (Test-Path $macCmdPath) {
