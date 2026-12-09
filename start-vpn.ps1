@@ -92,6 +92,11 @@ $encodedPath = [System.Uri]::EscapeDataString($wsPath)
 Get-Process -Name 'xray','cloudflared' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 300
 
+# Ensure xray/cloudflared connect directly without inheriting local proxy/cert env vars
+foreach ($v in @('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','SSL_CERT_FILE','SSL_CERT_DIR')) {
+    Remove-Item "Env:$v" -ErrorAction SilentlyContinue
+}
+
 Remove-Item $xrayLog, $xrayErrLog, $cfLog, $cfErrLog, $infoFile -Force -ErrorAction SilentlyContinue
 
 Write-Host "Starting Xray on 127.0.0.1:$port..."
