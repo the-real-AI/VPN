@@ -1,1 +1,1 @@
-vless://3086ae3c-0d90-4ba6-b0c3-f655b3933e7d@continue-can-geek-forms.trycloudflare.com:443?encryption=none&security=tls&sni=continue-can-geek-forms.trycloudflare.com&type=ws&host=continue-can-geek-forms.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN
+vless://3086ae3c-0d90-4ba6-b0c3-f655b3933e7d@salvation-realty-appears-freely.trycloudflare.com:443?encryption=none&security=tls&sni=salvation-realty-appears-freely.trycloudflare.com&type=ws&host=salvation-realty-appears-freely.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN
