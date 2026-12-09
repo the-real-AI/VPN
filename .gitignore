@@ -1,4 +1,6 @@
 bin/
+captures/
 *.log
+*.pcapng
 connection-info.txt
 .gh-token
