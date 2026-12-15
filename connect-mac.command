@@ -3,7 +3,7 @@ set -e
 
 RAW_URL="https://raw.githubusercontent.com/the-real-AI/VPN/main/latest.txt?t=$(date +%s)"
 REMOTE_URL="https://api.github.com/repos/the-real-AI/VPN/contents/latest.txt"
-DEFAULT_VLESS=""
+DEFAULT_VLESS="vless://3086ae3c-0d90-4ba6-b0c3-f655b3933e7d@salvation-realty-appears-freely.trycloudflare.com:443?encryption=none&security=tls&sni=salvation-realty-appears-freely.trycloudflare.com&type=ws&host=salvation-realty-appears-freely.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN"
 
 DATA_DIR="$HOME/.local/share/locus-vpn"
 XRAY_BIN="$DATA_DIR/xray"
@@ -156,16 +156,6 @@ if [ "$READY" -ne 1 ]; then
 fi
 
 echo "[OK] Прокси активен: socks5://127.0.0.1:$SOCKS_PORT (HTTP: 127.0.0.1:$HTTP_PORT)"
-echo "Запуск Google Chrome через VPN..."
-
-if [ -d "/Applications/Google Chrome.app" ]; then
-  open -na "Google Chrome" --args \
-    --proxy-server="socks5://127.0.0.1:$SOCKS_PORT" \
-    --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" \
-    --user-data-dir="$DATA_DIR/chrome-profile"
-else
-  echo "[!] Google Chrome не найден в /Applications. Используйте SOCKS5 127.0.0.1:$SOCKS_PORT."
-fi
 
 echo ""
 echo "VPN подключён! НЕ закрывайте это окно, пока пользуетесь VPN (Ctrl+C чтобы отключить)."
