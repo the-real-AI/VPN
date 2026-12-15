@@ -1,1 +1,1 @@
-vless://3086ae3c-0d90-4ba6-b0c3-f655b3933e7d@salvation-realty-appears-freely.trycloudflare.com:443?encryption=none&security=tls&sni=salvation-realty-appears-freely.trycloudflare.com&type=ws&host=salvation-realty-appears-freely.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN
+vless://151f4f54-0f08-46b5-8bfd-650755cc00e1@ethnic-constraints-wanna-diamond.trycloudflare.com:443?encryption=none&security=tls&sni=ethnic-constraints-wanna-diamond.trycloudflare.com&type=ws&host=ethnic-constraints-wanna-diamond.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN
