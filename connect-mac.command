@@ -131,7 +131,17 @@ sleep 0.3
 "$XRAY_BIN" run -c "$CFG_FILE" >"$LOG_FILE" 2>&1 &
 XRAY_PID=$!
 
+NET_SVC=""
+if command -v networksetup >/dev/null 2>&1; then
+  NET_SVC="$(networksetup -listallnetworkservices 2>/dev/null | grep -E '^(Wi-Fi|Ethernet|USB.*LAN)' | head -n 1 || true)"
+fi
+
 cleanup() {
+  if [ -n "$NET_SVC" ]; then
+    networksetup -setsocksfirewallproxystate "$NET_SVC" off >/dev/null 2>&1 || true
+    networksetup -setwebproxystate "$NET_SVC" off >/dev/null 2>&1 || true
+    networksetup -setsecurewebproxystate "$NET_SVC" off >/dev/null 2>&1 || true
+  fi
   if kill -0 "$XRAY_PID" >/dev/null 2>&1; then
     kill "$XRAY_PID" >/dev/null 2>&1 || true
   fi
@@ -156,6 +166,16 @@ if [ "$READY" -ne 1 ]; then
 fi
 
 echo "[OK] Прокси активен: socks5://127.0.0.1:$SOCKS_PORT (HTTP: 127.0.0.1:$HTTP_PORT)"
+if [ -n "$NET_SVC" ]; then
+  if networksetup -setsocksfirewallproxy "$NET_SVC" 127.0.0.1 "$SOCKS_PORT" >/dev/null 2>&1; then
+    networksetup -setsocksfirewallproxystate "$NET_SVC" on >/dev/null 2>&1 || true
+    networksetup -setwebproxy "$NET_SVC" 127.0.0.1 "$HTTP_PORT" >/dev/null 2>&1 || true
+    networksetup -setwebproxystate "$NET_SVC" on >/dev/null 2>&1 || true
+    networksetup -setsecurewebproxy "$NET_SVC" 127.0.0.1 "$HTTP_PORT" >/dev/null 2>&1 || true
+    networksetup -setsecurewebproxystate "$NET_SVC" on >/dev/null 2>&1 || true
+    echo "[OK] Системный прокси macOS ($NET_SVC) включён автоматически."
+  fi
+fi
 
 DIRECT_IP="$(curl -fsSL --max-time 5 --noproxy "*" https://api.ipify.org 2>/dev/null || echo "не определён")"
 VPN_IP="$(curl -fsSL --max-time 8 --socks5-hostname "127.0.0.1:$SOCKS_PORT" https://api.ipify.org 2>/dev/null || echo "ошибка")"
