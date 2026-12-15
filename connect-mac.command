@@ -157,6 +157,28 @@ fi
 
 echo "[OK] Прокси активен: socks5://127.0.0.1:$SOCKS_PORT (HTTP: 127.0.0.1:$HTTP_PORT)"
 
+DIRECT_IP="$(curl -fsSL --max-time 5 --noproxy "*" https://api.ipify.org 2>/dev/null || echo "не определён")"
+VPN_IP="$(curl -fsSL --max-time 8 --socks5-hostname "127.0.0.1:$SOCKS_PORT" https://api.ipify.org 2>/dev/null || echo "ошибка")"
+
 echo ""
-echo "VPN подключён! НЕ закрывайте это окно, пока пользуетесь VPN (Ctrl+C чтобы отключить)."
-wait "$XRAY_PID"
+echo "=== Проверка IP ==="
+echo "IP без VPN   : $DIRECT_IP"
+echo "IP через VPN : $VPN_IP"
+if [ "$DIRECT_IP" = "$VPN_IP" ] && [ "$VPN_IP" != "ошибка" ]; then
+  echo "[!] IP совпадают, потому что Mac и Windows-сервер сейчас в одном Wi-Fi/сети."
+  echo "    Чтобы увидеть другой IP, подключите Mac к раздаче 4G/5G или включите внешний VPN/WARP на Windows."
+fi
+
+export ALL_PROXY="socks5h://127.0.0.1:$SOCKS_PORT"
+export all_proxy="socks5h://127.0.0.1:$SOCKS_PORT"
+export HTTP_PROXY="http://127.0.0.1:$HTTP_PORT"
+export http_proxy="http://127.0.0.1:$HTTP_PORT"
+export HTTPS_PROXY="http://127.0.0.1:$HTTP_PORT"
+export https_proxy="http://127.0.0.1:$HTTP_PORT"
+export NO_PROXY="localhost,127.0.0.1"
+
+echo ""
+echo "Терминал настроен на VPN! Проверьте: curl https://api.ipify.org"
+echo "Введите 'exit' или закройте окно, чтобы отключить VPN."
+echo ""
+"${SHELL:-/bin/zsh}" -i
