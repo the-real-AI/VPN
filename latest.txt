@@ -1,1 +1,1 @@
-vless://7e5bfa0a-81dc-41ae-a72f-97b49b75a618@say-provided-portfolio-celebrate.trycloudflare.com:443?encryption=none&security=tls&sni=say-provided-portfolio-celebrate.trycloudflare.com&type=ws&host=say-provided-portfolio-celebrate.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN
+vless://7e5bfa0a-81dc-41ae-a72f-97b49b75a618@connecticut-turn-edwards-pressing.trycloudflare.com:443?encryption=none&security=tls&sni=connecticut-turn-edwards-pressing.trycloudflare.com&type=ws&host=connecticut-turn-edwards-pressing.trycloudflare.com&path=%2Fvpn#Cloudflare-VPN
